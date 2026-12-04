@@ -704,6 +704,11 @@ body[data-sport]:not([data-sport=""]) .rhythm-pulse{color:var(--sport-accent);bo
 #developmentSteps li{padding:8px 0;border-top:1px solid #c4d9ce}
 #developmentSteps li div{display:inline-grid;vertical-align:middle;margin-right:12px;max-width:100%}
 #developmentSteps small{display:block}
+.history-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;font-weight:650}
+.history-filter select{font:inherit;color:var(--ink);padding:7px;border:1px solid #879a9a;border-radius:8px;background:#fff}
+.medal-count{white-space:nowrap;display:inline-flex;gap:3px;align-items:center}
+.master-medals{list-style:none;padding:0}
+.master-medals li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:7px 0;border-bottom:1px solid #cadbd8}
 </style>
 </head>
 <body data-view="home">
@@ -739,7 +744,7 @@ body[data-sport]:not([data-sport=""]) .rhythm-pulse{color:var(--sport-accent);bo
         <a class="btn btn-go btn-lg" id="homeCta" href="#/jogos">Começar a jogar →</a>
         <a class="btn btn-lg" href="#/sobre">Conhecer o projeto</a>
       </div>
-      <div class="hero-facts"><span>11 modalidades</span><span>30 atividades + pausas guiadas</span><span>1 a 3 minutos por jogo</span><span>Celular ou computador</span></div>
+      <div class="hero-facts"><span>14 modalidades</span><span>30 atividades + pausas guiadas</span><span>1 a 3 minutos por jogo</span><span>Celular ou computador</span></div>
     </div>
     <div class="hero-card" aria-hidden="true">
       <svg class="track" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="rgba(255,255,255,.1)" stroke-width="2"><rect x="-60" y="40" width="520" height="320" rx="160"/><rect x="-38" y="62" width="476" height="276" rx="138"/><rect x="-16" y="84" width="432" height="232" rx="116"/><rect x="6" y="106" width="388" height="188" rx="94"/></g></svg>
@@ -878,6 +883,7 @@ body[data-sport]:not([data-sport=""]) .rhythm-pulse{color:var(--sport-accent);bo
   <div class="panel">
     <h2>Histórico de sessões</h2>
     <div class="tabs" role="group" aria-label="Filtrar histórico"><button type="button" data-f="all" aria-pressed="true">Todas</button><button type="button" data-f="mine" aria-pressed="false">Minhas</button></div>
+    <label class="history-filter">Nível do histórico <select id="historyLevel"><option value="">Todos os níveis</option><option value="1">Inicial</option><option value="2">Intermediário</option><option value="3">Avançado</option></select></label>
     <div id="tmHistory"></div>
   </div>
   <div class="panel">
@@ -902,7 +908,7 @@ body[data-sport]:not([data-sport=""]) .rhythm-pulse{color:var(--sport-accent);bo
   <div class="facts">
     <div><strong>10 atletas</strong><small>por equipe, na proposta do projeto</small></div>
     <div><strong>10 a 20 equipes</strong><small>para um grupo de 100 a 200 atletas</small></div>
-    <div><strong>11 modalidades</strong><small>com circuito sugerido, quiz e atividades compartilhadas</small></div>
+    <div><strong>14 modalidades</strong><small>com circuito sugerido, quiz e atividades compartilhadas</small></div>
   </div>
 
   <div class="section">
@@ -1970,7 +1976,13 @@ function endDigits(ok,message){if(!pending)return;pending=false;if(ok){hits++;rt
 
 /* 9 · Vôlei de praia — Código da série (raciocínio verbal) */
 function codeGame(s){
-  const avail=themedWordPool().filter(w=>!usedWords.has(w.word));currentWord=avail[rand(avail.length)];usedWords.add(currentWord.word);secret=currentWord.word;
+  const terms=themedWordPool();
+  const grouping=level>1 ? wordCultureGroups(profile?.mod,level===2?11:13) : [];
+  const group=grouping[(round-1)%4]||[];
+  const available=group.filter(w=>!usedWords.has(w.word));
+  const pool=available.length?available:terms.filter(w=>!usedWords.has(w.word));
+  currentWord=pool[rand(pool.length)]||terms[rand(terms.length)];
+  usedWords.add(currentWord.word);secret=currentWord.word;
   const N=secret.length,maxAttempts=[6,5,4][level-1];attempts=0;let cur='';
   s.className='scene-title';s.textContent='Palavra '+round+' de '+total+' · '+N+' letras · '+maxAttempts+' tentativas';
   const sport=el('div','sport-pill','Modalidade: '+currentWord.sport);
@@ -2102,6 +2114,11 @@ $('resultBox').addEventListener('click',e=>{
 });
 
 /* ---------- equipe ---------- */
+function teamMedalsHTML(counts){
+  if(!Array.isArray(counts)||counts.length!==3)return '<span class="medals">Medalhas indisponíveis</span>';
+  return '<span class="medals">'+[['g','Ouro'],['s','Prata'],['b','Bronze']].map(([color,label],i)=>
+    '<span class="medal-count"><i aria-hidden="true" class="md '+color+'"></i>'+label+' '+(Number(counts[i])||0)+'</span>').join(' · ')+'</span>';
+}
 function renderTeam(){
   $('storage').textContent=cloudMessage;$('rankingLevel').value=String(curLevel);
   const rows=totals(),pl=rows.map(()=>rankOf(profile?.name)?.place||'—'),name=profile?profile.name:'';
@@ -2114,8 +2131,8 @@ function renderTeam(){
     $('tmSummary').innerHTML+=me?'<div class="me-card"><div class="who"><small>Você · '+esc(pm.name)+'</small><b>'+esc(name)+'</b></div><div class="mc"><small>Posição na modalidade</small><b>'+(rk?rk.place+'º de '+rk.of:'Aguardando sincronização')+'</b></div><div class="mc"><small>Pontos</small><b>'+me.total+'</b></div><div class="mc"><small>Sua modalidade</small><b>'+(mr[mi].n?mpl[mi]+'º':'—')+'</b></div><a class="btn btn-go" href="#/jogos">Jogar</a></div>':'<div class="me-card"><div class="who"><small>Você · '+esc(pm.name)+'</small><b>'+esc(name)+'</b></div><span>Complete uma sessão para entrar no placar.</span><a class="btn btn-go" href="#/jogos">Jogar agora</a></div>';
   }
   const maxAvg=Math.max(1,...mr.map(x=>x.avg));
-  $('tmMods').innerHTML=mr.map((x,i)=>{const mine=profile&&x.m.id===rankingScope;if(!mine)return '<div class="mrow" style="--c:'+x.m.c+'"><span class="pl">'+(x.n?mpl[i]:'—')+'</span><span class="ico">'+x.m.icon+'</span><span class="mname"><b>'+esc(x.m.name)+'</b><small>Nota coletiva · sem dados individuais</small></span><b class="lb-pts">'+(x.n?num1(x.avg):'—')+'</b></div>';
-    return '<div class="mrow'+(mine?' me':'')+'" style="--c:'+x.m.c+'"><span class="pl'+(x.n?' pl'+mpl[i]:'')+'">'+(x.n?mpl[i]:'—')+'</span><span class="ico">'+x.m.icon+'</span><span class="mname"><b>'+esc(x.m.name)+(mine?'<em>sua equipe</em>':'')+'</b><small>'+x.n+(x.n===1?' atleta':' atletas')+' · '+x.sessions+(x.sessions===1?' sessão':' sessões')+'</small></span><span class="lb-bar"><i style="width:'+Math.round(x.avg/maxAvg*100)+'%;background:'+x.m.c+'"></i></span><b class="lb-pts">'+(x.n?num1(x.avg):'—')+'</b><span class="medals" aria-label="Medalhas: '+x.medals[0]+' ouro, '+x.medals[1]+' prata, '+x.medals[2]+' bronze"><i class="md g"></i>'+x.medals[0]+'<i class="md s"></i>'+x.medals[1]+'<i class="md b"></i>'+x.medals[2]+'</span></div>'}).join('');
+  $('tmMods').innerHTML=mr.map((x,i)=>{const mine=profile&&x.m.id===rankingScope;if(!mine)return '<div class="mrow" style="--c:'+x.m.c+'"><span class="pl">'+(x.n?mpl[i]:'—')+'</span><span class="ico">'+x.m.icon+'</span><span class="mname"><b>'+esc(x.m.name)+'</b><small>Nota coletiva · sem dados individuais</small></span><b class="lb-pts">'+(x.n?num1(x.avg):'—')+'</b>'+teamMedalsHTML(x.medals)+'</div>';
+    return '<div class="mrow'+(mine?' me':'')+'" style="--c:'+x.m.c+'"><span class="pl'+(x.n?' pl'+mpl[i]:'')+'">'+(x.n?mpl[i]:'—')+'</span><span class="ico">'+x.m.icon+'</span><span class="mname"><b>'+esc(x.m.name)+(mine?'<em>sua equipe</em>':'')+'</b><small>'+x.n+(x.n===1?' atleta':' atletas')+' · '+x.sessions+(x.sessions===1?' sessão':' sessões')+'</small></span><span class="lb-bar"><i style="width:'+Math.round(x.avg/maxAvg*100)+'%;background:'+x.m.c+'"></i></span><b class="lb-pts">'+(x.n?num1(x.avg):'—')+'</b>'+teamMedalsHTML(x.medals)+'</div>'}).join('');
   const max=Math.max(1,...rows.map(r=>r.total));
   $('tmBoard').innerHTML=rows.length?rows.map((r,i)=>{const mine=name&&playerKey(r.name)===playerKey(name);const m=modById(r.mod);
     return '<details class="lb'+(mine?' me':'')+'"><summary><span class="pl pl'+pl[i]+'">'+pl[i]+'</span><span class="lb-name">'+esc(r.name)+(m?'<em class="tag" style="--c:'+m.c+'">'+esc(m.name)+'</em>':'')+(mine?'<em>você</em>':'')+'</span><span class="lb-bar"><i style="width:'+Math.round(r.total/max*100)+'%"></i></span><b class="lb-pts">'+r.total+'</b><span class="lb-ses">'+r.sessions+(r.sessions===1?' sessão':' sessões')+'</span></summary><div class="lb-det">'+games.filter(g=>g.competitive).map(g=>'<span>'+esc(displayGame(g).cat)+' · '+esc(displayGame(g).name)+'<b>'+r.games[g.id]+'</b></span>').join('')+'</div></details>'}).join(''):'<div class="empty"><p>Placar zerado. Complete uma sessão para começar o treinamento.</p><a class="btn btn-go" href="#/jogos">Ir para os jogos</a></div>';
@@ -2124,10 +2141,13 @@ function renderTeam(){
 function renderHistory(){
   const name=profile?profile.name:'';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===hFilter));
+  const level=$('historyLevel').value;
   let list=visibleRankingRecords().slice().reverse();
+  if(level)list=list.filter(r=>!r.guided&&Number(r.level)===Number(level));
   if(hFilter==='mine')list=name?list.filter(r=>playerKey(r.athlete)===playerKey(name)):[];
-  $('tmHistory').innerHTML=list.length?list.slice(0,30).map(r=>{const id=gid(r),md=MEDAL[medalOf(r.accuracy)];return '<div class="hrow"><div><b>'+esc(displayGame(games[id],r.mod)?.name||r.game)+((games[id]?.educational||r.guided)?(r.guided?' · Prática guiada':' · Psicoeducação'):' · '+LEVELS[(r.level||1)-1])+'</b><small>'+esc(r.athlete)+(modById(r.mod)?' · '+esc(modById(r.mod).name):'')+' · '+new Date(r.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></div><div class="r"><b>'+((games[id]?.educational||r.guided)?'Concluída':'+'+ptsOf(r)+' pts')+'</b><small>'+((games[id]?.educational||r.guided)?'Sem nota':r.accuracy+'% · '+md[1]+(r.ms==null?'':' · '+seconds(r.ms)+' s'))+'</small></div></div>'}).join('')+(list.length>30?'<p class="notice" style="margin-top:10px">Mostrando as 30 mais recentes. O CSV inclui todas.</p>':''):'<div class="empty"><p>'+(hFilter==='mine'&&!name?'Identifique-se para ver suas sessões.':'Suas sessões concluídas aparecerão aqui.')+'</p></div>';
+  $('tmHistory').innerHTML=list.length?list.slice(0,30).map(r=>{const id=gid(r),md=MEDAL[medalOf(r.accuracy)];return '<div class="hrow"><div><b>'+esc(displayGame(games[id],r.mod)?.name||r.game)+((games[id]?.educational||r.guided)?(r.guided?' · Prática guiada':' · Psicoeducação'):' · '+LEVELS[(r.level||1)-1])+'</b><small>'+esc(r.athlete)+(modById(r.mod)?' · '+esc(modById(r.mod).name):'')+' · '+new Date(r.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></div><div class="r"><b>'+((games[id]?.educational||r.guided)?'Concluída':'+'+ptsOf(r)+' pts')+'</b><small>'+((games[id]?.educational||r.guided)?'Sem nota':r.accuracy+'% · '+md[1]+(r.ms==null?'':' · '+seconds(r.ms)+' s'))+'</small></div></div>'}).join('')+(list.length>30?'<p class="notice" style="margin-top:10px">Mostrando as 30 mais recentes. O CSV inclui todas.</p>':''):'<div class="empty"><p>'+(hFilter==='mine'&&!name?'Identifique-se para ver suas sessões.':level?'Nenhuma sessão para este nível.':'Suas sessões concluídas aparecerão aqui.')+'</p></div>';
 }
+$('historyLevel').onchange=renderHistory;
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{hFilter=b.dataset.f;renderHistory()});
 $('clear').textContent='Atualizar ranking';
 $('clear').onclick=()=>syncCloud();
@@ -2341,7 +2361,7 @@ function filterActivities(){const q=activityQuery.normalize('NFD').replace(/[\u0
 const reviewedGames=renderGames;renderGames=function(){reviewedGames();let tools=$('activityTools');if(!tools){tools=document.createElement('div');tools.id='activityTools';tools.className='activity-tools';$('gmCards').before(tools);}tools.innerHTML='<label for="activitySearch">Buscar atividade ou habilidade</label><input id="activitySearch" type="search" placeholder="Ex.: memória, atenção, palavras…" autocomplete="off"><p id="activityCount" role="status" aria-live="polite"></p>';$('activitySearch').value=activityQuery;$('activitySearch').oninput=e=>{activityQuery=e.target.value;filterActivities();};filterActivities();if(isTherapist()){$('gmProgress').innerHTML='<div class="notice">Escolha uma atividade para o atendimento. O nível e a modalidade podem ser alterados no painel acima.</div>';$('emotionProgress').textContent='Situações variadas a cada sessão, com complexidade ajustada ao nível. Conclusão registrada no histórico privado do atleta; sem ranking emocional.';}renderTherapist();};
 
 function visibleRankingRecords(){return rankingScope&&profile?records.filter(r=>r.mod===rankingScope&&r.athleteId===profile.id):[];}
-const localModRows=modRows;modRows=function(){const local=localModRows();return mods.map(m=>{const entry=modalitySummary.find(x=>x.mod===m.id&&Number(x.level)===curLevel);if(entry)return {m,n:Number(entry.n),avg:Number(entry.avg),sessions:Number(entry.sessions||0),medals:[0,0,0]};return local.find(x=>x.m.id===m.id)||{m,n:0,avg:0,sessions:0,medals:[0,0,0]};}).sort((a,b)=>b.avg-a.avg||b.n-a.n||a.m.name.localeCompare(b.m.name,'pt-BR'));};
+const localModRows=modRows;modRows=function(){const local=localModRows();return mods.map(m=>{const entry=modalitySummary.find(x=>x.mod===m.id&&Number(x.level)===curLevel);if(entry)return {m,n:Number(entry.n),avg:Number(entry.avg),sessions:Number(entry.sessions||0),medals:entry.medals};return local.find(x=>x.m.id===m.id)||{m,n:0,avg:0,sessions:0,medals:[0,0,0]};}).sort((a,b)=>b.avg-a.avg||b.n-a.n||a.m.name.localeCompare(b.m.name,'pt-BR'));};
 
 /* Atletas e treinos de atendimento: sem acesso ao ranking/NEAR. */
 const PRIVATE_QUEUE_KEY='near-private-training-outbox-v1';
@@ -2379,14 +2399,16 @@ function renderPrivateControls(){if(!isTherapist()){if(privateOwner)privateReset
 }
 function privateOpen(tab){if(active)return;let d=$('privateManager');if(!d){d=el('div','private-overlay');d.id='privateManager';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Atletas e histórico do atendimento');document.body.append(d);}d.dataset.tab=tab;d.hidden=false;privateRenderManager();d.querySelector('button')?.focus();if(tab==='history')privateLoadHistory();}
 function privateClose(){const d=$('privateManager');if(d)d.hidden=true;$('privateOpenHistory')?.focus();}
+let privateHistoryLevel='';
 function privateRenderManager(){const d=$('privateManager');if(!d||d.hidden||!isTherapist())return;const a=privateActiveAthlete();const history=d.dataset.tab==='history';
- d.innerHTML='<section class="private-sheet"><div class="private-sheet-head"><div><h2>'+(history?'Histórico do atleta':'Cadastrar atleta de sessão')+'</h2><p>Visível somente nesta conta de psicólogo.</p></div><button class="btn btn-sm" id="privateClose">Fechar</button></div>'+(history?'<h3>'+esc(a?.display_name||'Selecione um atleta')+'</h3><p>Compare a mesma atividade, modalidade e nível. Pontuação de sessão de 0 a 100; sem valor no ranking.</p><div id="privateHistoryBody"></div>':'<form id="privateCreateForm"><label>Nome de exibição ou código<input id="privateNewName" required minlength="2" maxlength="80" autocomplete="off" placeholder="Ex.: atleta 01 ou primeiro nome"></label><label>Modalidade<select id="privateNewMod">'+mods.map(m=>'<option value="'+m.id+'"'+(profile.mod===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><p>Este cadastro serve para os atendimentos. Não cria um login nem modifica a conta própria do atleta.</p><button class="btn btn-go" type="submit">Criar cadastro e selecionar</button><p id="privateCreateStatus" role="status"></p></form>')+'</section>';
- $('privateClose').onclick=privateClose;if(history){privatePaintHistory();return;}
+ d.innerHTML='<section class="private-sheet"><div class="private-sheet-head"><div><h2>'+(history?'Histórico do atleta':'Cadastrar atleta de sessão')+'</h2><p>Visível somente nesta conta de psicólogo.</p></div><button class="btn btn-sm" id="privateClose">Fechar</button></div>'+(history?'<h3>'+esc(a?.display_name||'Selecione um atleta')+'</h3><p>Compare a mesma atividade, modalidade e nível. Pontuação de sessão de 0 a 100; sem valor no ranking.</p><label class="history-filter">Nível do histórico <select id="privateHistoryLevel"><option value="">Todos os níveis</option><option value="1">Inicial</option><option value="2">Intermediário</option><option value="3">Avançado</option></select></label><div id="privateHistoryBody"></div>':'<form id="privateCreateForm"><label>Nome de exibição ou código<input id="privateNewName" required minlength="2" maxlength="80" autocomplete="off" placeholder="Ex.: atleta 01 ou primeiro nome"></label><label>Modalidade<select id="privateNewMod">'+mods.map(m=>'<option value="'+m.id+'"'+(profile.mod===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><p>Este cadastro serve para os atendimentos. Não cria um login nem modifica a conta própria do atleta.</p><button class="btn btn-go" type="submit">Criar cadastro e selecionar</button><p id="privateCreateStatus" role="status"></p></form>')+'</section>';
+ $('privateClose').onclick=privateClose;if(history){const filter=$('privateHistoryLevel');filter.value=privateHistoryLevel;
+ filter.onchange=()=>{privateHistoryLevel=filter.value;privatePaintHistory();};privatePaintHistory();return;}
  $('privateCreateForm').onsubmit=async e=>{e.preventDefault();const owner=profile.id,name=$('privateNewName').value.trim(),mod=$('privateNewMod').value;const status=$('privateCreateStatus');if(name.length<2||!modById(mod)){status.textContent='Informe um nome com pelo menos 2 caracteres e a modalidade.';return;}const submit=e.target.querySelector('button[type=submit]');submit.disabled=true;status.textContent='Criando cadastro…';try{const rows=await privateRequest('near_training_athletes',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({id:crypto.randomUUID(),psychologist_id:owner,display_name:name,modality:mod})});if(profile?.id!==owner)return;const athlete=rows[0];privateAthletes.push(athlete);privateAthletes.sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));privateChoice=athlete.id;privateRememberChoice();await saveModality(mod);privateMessage='Atleta cadastrado e selecionado para o atendimento.';privateClose();renderTherapist();}catch(err){if(profile?.id===owner){status.textContent=err.message;submit.disabled=false;}}};
 }
 async function privateLoadHistory(){const a=privateActiveAthlete();if(!a||privateHistoryLoading)return;const owner=profile.id,key=a.id;privateHistoryLoading=true;privatePaintHistory();try{const all=[];for(let offset=0;;offset+=500){const rows=await privateRequest('near_training_results?select=*&psychologist_id=eq.'+owner+'&athlete_id=eq.'+key+'&order=played_at.desc,id.desc&limit=500&offset='+offset);if(profile?.id!==owner)return;all.push(...rows);if(rows.length<500)break;}privateHistory.set(key,all);privateMessage='Histórico sincronizado online.';}catch(err){if(profile?.id===owner)privateMessage=err.message;}finally{if(profile?.id===owner){privateHistoryLoading=false;privatePaintHistory();renderDevelopmentTrails();}}}
 function privateRowsFor(a){const rows=(privateHistory.get(a.id)||[]).slice(),ids=new Set(rows.map(r=>r.id));for(const r of privateQueue)if(r.psychologist_id===profile.id&&r.athlete_id===a.id&&!ids.has(r.id))rows.push(r);return rows.sort((a,b)=>new Date(b.played_at)-new Date(a.played_at)||b.id.localeCompare(a.id));}
-function privatePaintHistory(){const root=$('privateHistoryBody'),a=privateActiveAthlete();if(!root||!a)return;const rows=privateRowsFor(a);if(privateHistoryLoading&&!rows.length){root.textContent='Carregando histórico…';return;}if(!rows.length){root.innerHTML='<p>'+esc(privateMessage)+'</p><p>Sem treinos registrados para este atleta. Selecione uma atividade e conclua o treino.</p>';return;}
+function privatePaintHistory(){const root=$('privateHistoryBody'),a=privateActiveAthlete();if(!root||!a)return;const allRows=privateRowsFor(a),rows=privateHistoryLevel?allRows.filter(r=>r.kind!=='guided'&&Number(r.level)===Number(privateHistoryLevel)):allRows;if(privateHistoryLoading&&!rows.length){root.textContent='Carregando histórico…';return;}if(!rows.length&&privateHistoryLevel&&allRows.length){root.textContent='Nenhuma sessão para este nível.';return;}if(!rows.length){root.innerHTML='<p>'+esc(privateMessage)+'</p><p>Sem treinos registrados para este atleta. Selecione uma atividade e conclua o treino.</p>';return;}
  const groups=new Map();for(const r of rows){const key=[r.game_id,r.level,r.modality,r.kind,r.practice_key||'',r.version,r.kind==='cognitive'?r.total:''].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  const summaries=[...groups.values()].map(list=>{const latest=list[0],previous=list[1],scored=latest.kind==='cognitive',best=scored?Math.max(...list.map(r=>r.score)):null;return '<div class="private-summary"><b>'+esc(displayGame(games[latest.game_id],latest.modality)?.name||'Atividade')+'</b><small>'+esc(modById(latest.modality)?.name||latest.modality)+' · '+LEVELS[latest.level-1]+(latest.practice_key?' · '+esc(GUIDED.find(p=>p.id===latest.practice_key)?.name||latest.practice_key):'')+'</small><p>'+list.length+' treino(s) · '+(scored?'Último: <b>'+latest.score+'/100</b> · Melhor: <b>'+best+'/100</b>'+(previous?' · Anterior: '+previous.score+'/100 · Diferença: '+(latest.score-previous.score>0?'+':'')+(latest.score-previous.score)+' pontos':' · Primeira sessão'):'Práticas concluídas, sem nota de desempenho')+'</p>'+(latest.mean_ms!=null?'<small>Tempo médio no último treino: '+seconds(latest.mean_ms)+' s'+(previous?.mean_ms!=null?' · Anterior: '+seconds(previous.mean_ms)+' s':'')+'</small>':'')+'</div>';}).join('');
  root.innerHTML='<div class="private-summaries">'+summaries+'</div><h3>Sessões recentes</h3><div class="private-table-wrap"><table class="private-table"><thead><tr><th>Data</th><th>Atividade / nível</th><th>Resultado</th><th>Tempo médio</th></tr></thead><tbody>'+rows.slice(0,100).map(r=>'<tr><td>'+new Date(r.played_at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(privateQueue.some(q=>q.id===r.id)?'<small>Pendente de envio</small>':'')+'</td><td>'+esc(displayGame(games[r.game_id],r.modality)?.name||'Atividade')+'<small>'+esc(modById(r.modality)?.name||r.modality)+' · '+LEVELS[r.level-1]+'</small></td><td>'+(r.kind==='cognitive'?r.score+'/100<small>'+r.hits+'/'+r.total+' acertos · '+r.errors+' erros</small>':r.kind==='education'?'Concluída<small>'+r.hits+'/'+r.total+' estratégias alinhadas na primeira escolha</small>':'Prática concluída')+'</td><td>'+(r.mean_ms==null?'—':seconds(r.mean_ms)+' s')+'</td></tr>').join('')+'</tbody></table></div><p class="notice">'+(rows.length>100?'As 100 sessões mais recentes aparecem na tabela; os resumos consideram todo o histórico. ':'')+'Comparação individual de prática; sem classificação de capacidade cognitiva. '+esc(privateMessage)+'</p>';
@@ -2421,13 +2443,18 @@ async function syncMasterRanking(){if(!isAdmin()||!authSession)return;const owne
  finally{if(profile?.id===owner&&request===masterRequest){masterLoading=false;cloudStatus(masterMessage);renderChip();if(document.body.dataset.view==='team')renderTeam();}}
 }
 function renderMasterRanking(){const data=masterRanking,rows=data?.modality===masterMod&&Number(data.level)===curLevel?data.athletes||[]:[];const summary=$('tmSummary');summary.innerHTML='<section class="master-dashboard"><div class="master-heading"><span class="badge">ADMINISTRADOR MASTER</span><h2>Ranking completo</h2><p>Consulta do ranking competitivo por modalidade e nível. Os históricos privados dos atendimentos permanecem nas contas dos psicólogos.</p></div><div class="master-filters"><label>Modalidade<select id="masterModality" aria-label="Modalidade do ranking master">'+mods.map(m=>'<option value="'+m.id+'"'+(m.id===masterMod?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><button id="masterRefresh" type="button" class="btn btn-go">Atualizar ranking</button></div><p class="notice" role="status">'+esc(masterMessage||'Clique em Atualizar ranking para consultar.')+'</p><div class="sum3"><div><small>Atletas neste nível</small><b>'+rows.length+'</b></div><div><small>Modalidade</small><b class="master-mod-name">'+esc(modById(masterMod)?.name||masterMod)+'</b></div><div><small>Nível</small><b>'+esc(LEVELS[curLevel-1])+'</b></div></div><div id="masterRoster">'+(masterLoading?'<p>Carregando…</p>':rows.length?rows.map(r=>'<details class="master-athlete"><summary><span class="master-place">'+Number(r.place)+'º</span><b>'+esc(r.name)+'</b><span><strong>'+Number(r.total)+' pts</strong><small>'+Number(r.sessions)+' sessões</small></span></summary><div class="master-games">'+(r.games||[]).map(g=>{const base=games.find(x=>x.name===g.game);return '<div><span>'+esc(base?displayGame(base,masterMod).name:g.game)+'</span><b>'+Number(g.points)+' pts<small>'+Number(g.sessions)+' sessões</small></b></div>';}).join('')+'</div></details>').join(''):'<p>Nenhum resultado carregado para esta modalidade e nível.</p>')+'</div></section>';
+ if(Array.isArray(data?.team_medals)&&Number(data.level)===curLevel){
+   const counts=new Map(data.team_medals.map(row=>[row.mod,row.medals]));
+   summary.querySelector('.master-dashboard').insertAdjacentHTML('beforeend','<h3>Medalhas por equipe · '+esc(LEVELS[curLevel-1])+'</h3><ul class="master-medals">'+
+    mods.map(mod=>'<li><b>'+esc(mod.name)+'</b>'+teamMedalsHTML(counts.get(mod.id)||[0,0,0])+'</li>').join('')+'</ul>');
+ }
  $('masterModality').disabled=masterLoading;$('masterRefresh').disabled=masterLoading;$('rankingLevel').disabled=masterLoading;
  $('masterModality').onchange=e=>{masterMod=e.target.value;syncMasterRanking();};$('masterRefresh').onclick=()=>syncMasterRanking();
 }
 const masterBaseTeam=renderTeam;renderTeam=function(){const admin=isAdmin();document.querySelectorAll('#view-team .panel').forEach(p=>p.hidden=admin);$('rankingLevel').disabled=admin&&masterLoading;$('teamTitle').textContent=admin?'Ranking master.':'Equipe.';const intro=document.querySelector('#view-team .page-head p');intro.textContent=admin?'Acesso administrativo aos nomes, posições e pontos do ranking competitivo.':'Sua colocação individual na modalidade e notas coletivas, sem identificação dos outros atletas. Sem classificação de capacidade cognitiva.';if(!admin){masterBaseTeam();return;}$('rankingLevel').value=String(curLevel);renderMasterRanking();};
 const masterBaseCloud=syncCloud;syncCloud=function(){return isAdmin()?syncMasterRanking():masterBaseCloud();};
 const masterBaseChip=renderChip;renderChip=function(){masterBaseChip();let banner=$('masterBanner');if(!banner){banner=el('div','master-banner');banner.id='masterBanner';document.body.prepend(banner);}banner.hidden=!isAdmin();if(!isAdmin()){masterRequest++;masterRanking=null;masterLoading=false;document.querySelector('.master-dashboard')?.remove();return;}banner.innerHTML='<b>Administrador master</b><span>Consulta do ranking competitivo</span><a class="btn btn-sm" href="#/equipe">Abrir ranking completo</a>';$('chip').innerHTML='<span class="av">A</span><span class="tx"><b>'+esc(profile.name)+'</b><small>Administrador master · consulta</small></span>';$('chip').setAttribute('aria-label','Conta '+profile.name+', administrador master');};
-const masterBaseAccount=setAccount;setAccount=function(user){const previous=profile?.id;masterBaseAccount(user);if(previous!==user.id){masterRequest++;masterMod='ginastica-artistica';masterRanking=null;masterLoading=false;masterMessage='';}};
+const masterBaseAccount=setAccount;setAccount=function(user){const previous=profile?.id;masterBaseAccount(user);if(previous!==user.id){$('historyLevel').value='';privateHistoryLevel='';masterRequest++;masterMod='ginastica-artistica';masterRanking=null;masterLoading=false;masterMessage='';}};
 const masterLevelChanged=$('rankingLevel').onchange;$('rankingLevel').onchange=e=>{if(!isAdmin()){masterLevelChanged(e);return;}curLevel=profile.level=Number(e.target.value);saveProfile();syncMasterRanking();};
 const masterBaseStart=startRun;startRun=function(mode){if(isAdmin()){location.hash='#/equipe';route();return;}return masterBaseStart(mode);};
 const masterBaseIntro=renderIntro;renderIntro=function(){masterBaseIntro();$('btnReal').disabled=isAdmin();if(isAdmin()){$('btnReal').textContent='Conta master · somente consulta';$('btnPractice').hidden=true;$('inNoPoints').hidden=false;$('inNoPoints').textContent='Abra o ranking master para consultar posições e resultados.';}};
@@ -2530,7 +2557,7 @@ function wordCultureGroups(mod,size) {
   return ['Competição','Atleta','Treinador'].map((category,index)=>
     entries.slice(index*2,index*2+2).map(([label,hint])=>({
       word:label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z]/g,'').toUpperCase(),
-      sport,hint:category+' · '+label+'. '+hint
+      sport,hint:category+' · '+hint
     })).filter(entry=>entry.word.length>=4&&entry.word.length<=size));
 }
 
@@ -2612,6 +2639,38 @@ $('developmentTrails').ontoggle=()=>{
   }
 };
 
+
+mods.push({id:"futevolei",name:"Futevôlei",c:"#a45220",icon:mods.find(m=>m.id==="volei-de-praia").icon});
+MOD_CIRCUITS["futevolei"]=[12,4,7,15,6,11,25];
+MOD_FOCUS["futevolei"]="Acompanhe a trajetória da bola, localize espaços e ajuste a resposta ao ritmo da dupla.";
+QUIZ_BANK["futevolei"]=[["SAQUE","Ação que inicia a disputa do ponto."],["AREIA","Piso em que a modalidade é praticada."],["DUPLA","Dois atletas que jogam juntos."],["PEITO","Parte do corpo usada para amortecer a bola."],["CABEÇADA","Contato com a bola usando a cabeça."],["RECEPÇÃO","Primeiro contato para controlar o saque adversário."],["ATAQUE","Ação de enviar a bola ao campo rival para tentar pontuar."],["LEVANTAMENTO","Passe que prepara a bola para o ataque."],["ANTENA","Haste que delimita lateralmente a passagem da bola sobre a rede."],["COBERTURA","Posicionamento de apoio para manter a bola em jogo."]];
+SPORT_THEMES["futevolei"]={...SPORT_THEMES["volei-de-praia"],accent:"#a45220",names:["Memória de posições","Sinal de resposta","Números do treino","Troca de regra","Sinal central","Tempo de reação","Direção e número","Leitura do alvo","Ordene a sequência","Código do esporte"]};
+WORD_CULTURE["futevolei"]=[["Liga Nacional","Competição brasileira conhecida pela sigla LNF."],["Copa Brasil","Forma abreviada de Copa do Brasil de Futevôlei."],["Bello","Apelido de Fábio Alves Soares, atleta e professor da modalidade."],["Renato Gaúcho","Ex-jogador de futebol conhecido também pela prática do futevôlei."],["Granado","Alexandre, treinador que trabalhou com Bello."],["Bello Soares","Atleta que também ensina futevôlei em centros de treinamento."]];
+MOD_CIRCUITS["futevolei"].push(31);
+SPORT_THEMES["futevolei"].labels=["Rede","Bola","Faixa de quadra","Cronômetro"];
+SPORT_THEMES["futevolei"].kit=["net","ball","tape","stopwatch"];
+
+
+mods.push({id:"atletismo",name:"Atletismo",c:"#9d483b",icon:mods.find(m=>m.id==="natacao").icon});
+MOD_CIRCUITS["atletismo"]=[5,31,21,4,27,11,25];
+MOD_FOCUS["atletismo"]="Responda ao sinal de largada, mantenha a atenção no ritmo e lide com sinais concorrentes.";
+QUIZ_BANK["atletismo"]=[["RAIA","Faixa demarcada para o atleta na pista."],["LARGADA","Momento em que a corrida começa."],["BASTÃO","Objeto passado entre corredores no revezamento."],["BARREIRA","Obstáculo transposto em determinadas corridas."],["MARATONA","Corrida de rua de 42,195 km."],["DECATLO","Prova combinada composta por dez provas."],["VELOCIDADE","Capacidade decisiva nas corridas curtas."],["REVEZAMENTO","Corrida por equipes em que os atletas se alternam."],["DARDO","Implemento alongado lançado à distância."],["DISCO","Implemento circular usado em uma prova de lançamento."],["PÓDIO","Plataforma usada na cerimônia de medalhas."]];
+SPORT_THEMES["atletismo"]={...SPORT_THEMES["natacao"],accent:"#9d483b",names:["Memória de posições","Sinal de resposta","Números do treino","Troca de regra","Sinal central","Tempo de reação","Direção e número","Leitura do alvo","Ordene a sequência","Código do esporte"]};
+WORD_CULTURE["atletismo"]=[["Mundial","Campeonato mundial de atletismo ao ar livre."],["Diamond League","Circuito internacional de atletismo."],["Usain Bolt","Velocista jamaicano dos 100 e 200 metros."],["Fraser Pryce","Sobrenomes da velocista jamaicana Shelly-Ann."],["Glen Mills","Treinador jamaicano que trabalhou com Usain Bolt."],["Kersee","Bobby, técnico norte-americano de atletismo."]];
+SPORT_THEMES["atletismo"].labels=["Raia","Bastão","Barreira","Bloco de largada"];
+SPORT_THEMES["atletismo"].kit=["track","baton","hurdle","block"];
+
+
+mods.push({id:"beisebol",name:"Beisebol (Baseball)",c:"#237350",icon:mods.find(m=>m.id==="basquete").icon});
+MOD_CIRCUITS["beisebol"]=[7,5,31,13,23,11,25];
+MOD_FOCUS["beisebol"]="Leia a direção do estímulo, controle a resposta e decida sob pressão de tempo.";
+QUIZ_BANK["beisebol"]=[["REBATIDA","Ação de atingir a bola com o taco."],["ARREMESSO","Envio da bola pelo lançador em direção ao rebatedor."],["HOME RUN","Rebatida que permite ao rebatedor completar o percurso até o home plate."],["INNING","Divisão do jogo em metades de ataque e defesa."],["STRIKE","Marcação de um lançamento válido não rebatido, entre outras situações."],["TORCEDOR","Pessoa que acompanha e apoia uma equipe."],["RECEPTOR","Jogador de defesa que recebe lançamentos atrás do home plate."],["LUVA","Equipamento usado pelos defensores para pegar a bola."],["DIAMANTE","Formato do conjunto de bases no campo."],["LINEUP","Ordem em que os jogadores da equipe entram para rebater."]];
+SPORT_THEMES["beisebol"]={...SPORT_THEMES["basquete"],accent:"#237350",names:["Memória de posições","Sinal de resposta","Números do treino","Troca de regra","Sinal central","Tempo de reação","Direção e número","Leitura do alvo","Ordene a sequência","Código do esporte"]};
+WORD_CULTURE["beisebol"]=[["World Series","Série que decide o título da MLB."],["Clássico","Nome curto do World Baseball Classic, torneio de seleções."],["Ohtani","Sobrenome de Shohei, jogador japonês conhecido por arremessar e rebater."],["Babe Ruth","Nome pelo qual ficou conhecido George Herman Ruth."],["Joe Torre","Técnico que venceu a World Series pelos Yankees."],["Bochy","Bruce, técnico que conquistou títulos da World Series."]];
+SPORT_THEMES["beisebol"].labels=["Bola","Taco","Luva","Base"];
+SPORT_THEMES["beisebol"].kit=["baseball","bat","glove","base"];
+
+Object.assign(THEME_ART,{"track":"<path d=\"M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z\"/><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/>","baton":"<rect x=\"10\" y=\"3\" width=\"4\" height=\"18\" rx=\"2\" transform=\"rotate(35 12 12)\"/>","hurdle":"<path d=\"M4 8h16v4H4zM6 12v8m12-8v8M3 20h6m6 0h6\"/>","block":"<path d=\"M3 19h18M5 18l5-7v7m3 0l5-7v7\"/>","baseball":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M6 5q7 7 0 14M18 5q-7 7 0 14\"/>","bat":"<path d=\"M4 21l-1-2 9-10c2-3 5-7 7-6 5 2-3 9-6 10z\"/>","glove":"<path d=\"M6 20 3 13c-1-3 1-4 3-2l2 2V5c0-2 3-2 3 0v5-7c0-2 3-2 3 0v7-5c1-2 3-1 3 1v5-3c1-2 4-1 4 1v6l-3 5z\"/>","base":"<path d=\"m12 3 9 9-9 9-9-9z\"/>","net":"<path d=\"M3 5v14m18-14v14M3 7h18M3 16h18M3 11h18m-13-4v9m8-9v9\"/>","tape":"<path d=\"M4 7h16v10H4zM4 12h16\"/>"});
 bootCloud();
 
 </script>
